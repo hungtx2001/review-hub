@@ -6,6 +6,10 @@ on:
       - 'v*'
     branches:
       - main
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - 'LICENSE'
   workflow_dispatch:
     inputs:
       tag_name:
