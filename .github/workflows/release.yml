@@ -108,16 +108,68 @@ jobs:
             echo "-> [YES] Will attempt to publish version $LOCAL_JB_VER."
           fi
 
+      # =========================================================================
+      # Generate Changelog: Trích xuất Change Notes từ plugin.xml cho GitHub Release
+      # =========================================================================
+      - name: Generate Release Notes from plugin.xml
+        id: release_notes
+        shell: python
+        run: |
+          import os
+          import re
+          import subprocess
+
+          version = "${{ steps.meta.outputs.version }}"
+          release_tag = "${{ steps.meta.outputs.release_tag }}"
+          repo = os.environ.get("GITHUB_REPOSITORY", "hungtx2001/review-hub")
+
+          with open("src/main/resources/META-INF/plugin.xml", "r", encoding="utf-8") as f:
+              xml_content = f.read()
+
+          pattern = rf'<h3>v{re.escape(version)}</h3>\s*<ul>(.*?)</ul>'
+          match = re.search(pattern, xml_content, re.DOTALL)
+          
+          body_lines = [f"## What's Changed in Review Hub v{version}\n"]
+          if match:
+              items = re.findall(r'<li>(.*?)</li>', match.group(1), re.DOTALL)
+              for item in items:
+                  item = re.sub(r'<b>(.*?)</b>', r'**\1**', item)
+                  item = re.sub(r'<code>(.*?)</code>', r'`\1`', item)
+                  item = item.replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>')
+                  item = re.sub(r'\s+', ' ', item).strip()
+                  body_lines.append(f"- {item}")
+          else:
+              body_lines.append(f"- Release Review Hub v{version}")
+
+          try:
+              tags_output = subprocess.check_output(
+                  ["git", "tag", "--sort=-version:refname"], text=True
+              ).strip().splitlines()
+              prev_tags = [t.strip() for t in tags_output if t.strip() and t.strip() != release_tag and t.strip() != f"v{version}"]
+              if prev_tags:
+                  prev_tag = prev_tags[0]
+                  body_lines.append(f"\n**Full Changelog**: https://github.com/{repo}/compare/{prev_tag}...{release_tag}")
+              else:
+                  body_lines.append(f"\n**Full Changelog**: https://github.com/{repo}/commits/{release_tag}")
+          except Exception:
+              body_lines.append(f"\n**Full Changelog**: https://github.com/{repo}/commits/{release_tag}")
+
+          release_body = "\n".join(body_lines) + "\n"
+          with open("release_notes.md", "w", encoding="utf-8") as out:
+              out.write(release_body)
+          print("Generated release_notes.md:\n" + release_body)
+
       - name: Create or Update GitHub Release
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.release_tag }}
           name: Review Hub ${{ steps.meta.outputs.release_tag }}
+          body_path: release_notes.md
           draft: ${{ github.event.inputs.draft || false }}
           prerelease: ${{ github.event.inputs.prerelease || false }}
           make_latest: true
-          generate_release_notes: true
+          generate_release_notes: false
           append_body: false
           files: build/distributions/*.zip
         env:
