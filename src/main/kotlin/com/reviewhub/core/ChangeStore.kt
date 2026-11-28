@@ -558,30 +558,79 @@ class ChangeStore {
      * thousands of untouched files upfront. Files are snapshotted automatically on demand
      * inside `propose()` right before any AI modification touches them.
      */
-    fun setCheckpoint(workspace: String): CheckpointInfo {
+    fun setCheckpoint(workspace: String, name: String = "Checkpoint"): CheckpointInfo {
         val normWs = normalizeWorkspace(workspace)
         ensureWorkspaceLoaded(normWs)
+        val now = System.currentTimeMillis()
+        val cpId = "cp-$now"
+        val existingCp = checkpoints[normWs]
+        val history = existingCp?.history?.toMutableList() ?: mutableListOf()
+
+        val currentFiles = mutableMapOf<String, String>()
+        val wsRoot = File(normWs)
+        val allRelFiles = mutableSetOf<String>()
+        if (existingCp != null) {
+            allRelFiles.addAll(existingCp.files.keys)
+            allRelFiles.addAll(existingCp.initialSnapshots.keys)
+            existingCp.history.forEach { allRelFiles.addAll(it.files.keys) }
+        }
+        changesByWorkspace[normWs]?.values?.forEach { allRelFiles.add(it.path) }
+        if (wsRoot.exists() && wsRoot.isDirectory) {
+            wsRoot.walkTopDown().maxDepth(6).filter { it.isFile && !it.path.contains(".git") && !it.path.contains(".idea") }.forEach {
+                val rel = it.relativeTo(wsRoot).path.replace('\\', '/')
+                allRelFiles.add(rel)
+            }
+        }
+        for (rel in allRelFiles) {
+            val f = File(wsRoot, rel)
+            if (f.exists() && !f.isDirectory) {
+                val text = try { f.readText(Charsets.UTF_8) } catch (_: Exception) { "" }
+                currentFiles[rel] = putBaselineBlob(normWs, text)
+            } else {
+                currentFiles[rel] = ""
+            }
+        }
+
+        val newItem = CheckpointItem(
+            id = cpId,
+            name = name,
+            setAt = now,
+            files = currentFiles.toMap(),
+            initialSnapshots = existingCp?.initialSnapshots?.toMap() ?: emptyMap()
+        )
+        history.add(newItem)
 
         val record = CheckpointRecord(
             workspace = normWs,
-            setAt = System.currentTimeMillis(),
-            files = mutableMapOf(),
-            initialSnapshots = mutableMapOf()
+            setAt = now,
+            files = currentFiles.toMutableMap(),
+            initialSnapshots = existingCp?.initialSnapshots ?: mutableMapOf(),
+            history = history
         )
         checkpoints[normWs] = record
 
         // Accepting current disk state as baseline clears existing pending changes
         changesByWorkspace[normWs]?.clear()
+        rejectedNotesStore[normWs]?.clear()
 
         persistCheckpoint(normWs)
         persistStaging(normWs)
         pruneUnusedBlobs(normWs)
         notifyChange(normWs, "")
 
-        return CheckpointInfo(normWs, record.setAt)
+        return CheckpointInfo(normWs, record.setAt, id = cpId, name = name)
     }
 
-    fun rollbackToCheckpoint(workspace: String): List<String> {
+    fun listCheckpoints(workspace: String): List<CheckpointInfo> {
+        val normWs = normalizeWorkspace(workspace)
+        ensureWorkspaceLoaded(normWs)
+        val cp = checkpoints[normWs] ?: return emptyList()
+        return cp.history.map {
+            CheckpointInfo(workspace = normWs, setAt = it.setAt, id = it.id, name = it.name)
+        }
+    }
+
+    fun rollbackToCheckpoint(workspace: String, checkpointId: String? = null): List<String> {
         val normWs = normalizeWorkspace(workspace)
         ensureWorkspaceLoaded(normWs)
         val cp = checkpoints[normWs]
@@ -592,8 +641,26 @@ class ChangeStore {
         val restoredFiles = mutableSetOf<String>()
         val wsRoot = File(normWs)
 
-        // 1. Restore from initialSnapshots if checkpoint exists
-        if (cp != null) {
+        val targetItem = if (checkpointId != null && cp != null) {
+            cp.history.find { it.id == checkpointId }
+        } else null
+
+        if (targetItem != null) {
+            for ((relPath, hash) in targetItem.files) {
+                val targetFile = File(normWs, relPath)
+                if (hash.isEmpty()) {
+                    if (targetFile.exists()) {
+                        deleteFileOnDisk(targetFile, wsRoot)
+                        restoredFiles.add(relPath)
+                    }
+                } else {
+                    val content = readBaselineBlob(normWs, hash)
+                    writeFileOnDisk(targetFile, content)
+                    restoredFiles.add(relPath)
+                }
+            }
+        } else if (cp != null) {
+            // 1. Restore from initialSnapshots if checkpoint exists
             for ((relPath, initialHash) in cp.initialSnapshots) {
                 val targetFile = File(normWs, relPath)
                 if (initialHash.isEmpty()) {
@@ -609,7 +676,7 @@ class ChangeStore {
             }
         }
 
-        // 2. Also ensure any active pending changes not in initialSnapshots are reverted
+        // 2. Also ensure any active pending changes not in restoredFiles are reverted
         for (cs in activeChanges) {
             if (cs.path !in restoredFiles) {
                 val targetFile = File(cs.absPath ?: File(normWs, cs.path).absolutePath)
@@ -626,10 +693,15 @@ class ChangeStore {
         }
 
         changesByWorkspace[normWs]?.clear()
+        rejectedNotesStore[normWs]?.clear()
         if (cp != null) {
             cp.files.clear()
-            cp.files.putAll(cp.initialSnapshots.filterValues { it.isNotEmpty() })
-            cp.initialSnapshots.keys.removeIf { cp.initialSnapshots[it].isNullOrEmpty() }
+            if (targetItem != null) {
+                cp.files.putAll(targetItem.files.filterValues { it.isNotEmpty() })
+            } else {
+                cp.files.putAll(cp.initialSnapshots.filterValues { it.isNotEmpty() })
+                cp.initialSnapshots.keys.removeIf { cp.initialSnapshots[it].isNullOrEmpty() }
+            }
         }
 
         persistCheckpoint(normWs)
@@ -782,6 +854,9 @@ class ChangeStore {
         checkpoints[normWs]?.let { cp ->
             referencedHashes.addAll(cp.files.values.filter { it.isNotEmpty() })
             referencedHashes.addAll(cp.initialSnapshots.values.filter { it.isNotEmpty() })
+            cp.history.forEach { item ->
+                referencedHashes.addAll(item.files.values.filter { it.isNotEmpty() })
+            }
         }
         changesByWorkspace[normWs]?.values?.forEach { cs ->
             if (cs.baselineExists && cs.baseline.isNotEmpty()) {
@@ -916,5 +991,6 @@ data class CheckpointRecord(
     val workspace: String,
     val setAt: Long,
     val files: MutableMap<String, String> = mutableMapOf(),
-    val initialSnapshots: MutableMap<String, String> = mutableMapOf()
+    val initialSnapshots: MutableMap<String, String> = mutableMapOf(),
+    val history: MutableList<CheckpointItem> = mutableListOf()
 )

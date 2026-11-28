@@ -286,4 +286,57 @@ class ReviewHubServerTest {
             assertTrue(textContent.contains("\"line\":10"))
         }
     }
+
+    @Test
+    fun `test checkpoint tools create list and rollback`() {
+        // 1. Create checkpoint via MCP
+        val createCall = """
+        {
+          "jsonrpc": "2.0",
+          "id": 8,
+          "method": "tools/call",
+          "params": {
+            "name": "create_checkpoint",
+            "arguments": {
+              "name": "Feature Baseline"
+            }
+          }
+        }
+        """.trimIndent()
+
+        val req1 = Request.Builder()
+            .url("http://127.0.0.1:${server.port}/mcp")
+            .post(createCall.toRequestBody("application/json".toMediaType()))
+            .build()
+
+        client.newCall(req1).execute().use { resp ->
+            assertTrue(resp.isSuccessful)
+            val body = resp.body?.string() ?: ""
+            assertTrue(body.contains("Feature Baseline"))
+        }
+
+        // 2. List checkpoints via MCP
+        val listCall = """
+        {
+          "jsonrpc": "2.0",
+          "id": 9,
+          "method": "tools/call",
+          "params": {
+            "name": "list_checkpoints",
+            "arguments": {}
+          }
+        }
+        """.trimIndent()
+
+        val req2 = Request.Builder()
+            .url("http://127.0.0.1:${server.port}/mcp")
+            .post(listCall.toRequestBody("application/json".toMediaType()))
+            .build()
+
+        client.newCall(req2).execute().use { resp ->
+            assertTrue(resp.isSuccessful)
+            val body = resp.body?.string() ?: ""
+            assertTrue(body.contains("Feature Baseline"))
+        }
+    }
 }

@@ -87,5 +87,30 @@ class HunkDiffTest {
         val resolved = HunkDiff.resolve(base, hunks)
         assertEquals("line 1\r\nmodified 2\r\nline 3", resolved)
     }
+
+    @Test
+    fun `computeHunks detects enclosing code scope`() {
+        val base = """
+            class Service {
+                fun calculateTotal(): Int {
+                    val a = 1
+                    return a
+                }
+            }
+        """.trimIndent()
+
+        val prop = """
+            class Service {
+                fun calculateTotal(): Int {
+                    val a = 10
+                    return a
+                }
+            }
+        """.trimIndent()
+
+        val hunks = HunkDiff.computeHunks(base, prop)
+        assertEquals(1, hunks.size)
+        assertEquals("fun calculateTotal", hunks[0].scope)
+    }
 }
 

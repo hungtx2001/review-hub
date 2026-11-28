@@ -23,7 +23,8 @@ object HunkDiff {
                     oldLines = emptyList(),
                     newStart = 0,
                     newLines = newLines,
-                    decision = "pending"
+                    decision = "pending",
+                    scope = detectScope(newLines, 0)
                 )
             )
         }
@@ -36,7 +37,8 @@ object HunkDiff {
                     oldLines = oldLines,
                     newStart = 0,
                     newLines = emptyList(),
-                    decision = "pending"
+                    decision = "pending",
+                    scope = detectScope(oldLines, 0)
                 )
             )
         }
@@ -73,6 +75,8 @@ object HunkDiff {
                 idx++
             }
 
+            val hunkScope = detectScope(newLines, hunkNewStart) ?: detectScope(oldLines, hunkOldStart)
+
             hunks.add(
                 Hunk(
                     id = "hunk-$hunkCounter",
@@ -80,13 +84,33 @@ object HunkDiff {
                     oldLines = hunkOldLines,
                     newStart = hunkNewStart,
                     newLines = hunkNewLines,
-                    decision = "pending"
+                    decision = "pending",
+                    scope = hunkScope
                 )
             )
             hunkCounter++
         }
 
         return hunks
+    }
+
+    private val scopeRegex = Regex(
+        """^[ \t]*(?:(?:public|private|protected|internal|abstract|final|open|override|static|async|export|default)\s+)*(?:fun|def|function|class|interface|object|enum|struct|trait|type|fn)\s+([A-Za-z0-9_]+)"""
+    )
+
+    fun detectScope(lines: List<String>, startIdx: Int): String? {
+        val maxLookback = 50
+        val from = (startIdx - 1).coerceIn(-1, lines.size - 1)
+        val to = (startIdx - maxLookback).coerceAtLeast(0)
+        for (i in from downTo to) {
+            val line = lines[i].trim()
+            val match = scopeRegex.find(line)
+            if (match != null) {
+                val fullMatch = match.value.trim()
+                return if (fullMatch.length > 40) fullMatch.take(37) + "..." else fullMatch
+            }
+        }
+        return null
     }
 
     /**

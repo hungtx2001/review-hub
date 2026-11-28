@@ -296,4 +296,38 @@ class ChangeStoreTest {
         assertEquals(cs.hunks[0].id, status.rejectedNotes[0].hunkId)
         assertEquals("Use BigDecimal instead of Int", status.rejectedNotes[0].note)
     }
+
+    @Test
+    fun `multi-checkpoint step rollback restores to specific milestone`() {
+        val wsDir = tempFolder.newFolder("step-rollback-ws")
+        val file = File(wsDir, "Step.kt")
+        file.writeText("step 0")
+
+        val store = ChangeStore()
+        val cp0 = store.setCheckpoint(wsDir.absolutePath, "Step 0 Baseline")
+
+        // Step 1: propose & accept
+        store.propose(wsDir.absolutePath, "Step.kt", "step 1")
+        store.accept(workspace = wsDir.absolutePath)
+        assertEquals("step 1", file.readText())
+        val cp1 = store.setCheckpoint(wsDir.absolutePath, "Step 1 Done")
+
+        // Step 2: propose & accept
+        store.propose(wsDir.absolutePath, "Step.kt", "step 2")
+        store.accept(workspace = wsDir.absolutePath)
+        assertEquals("step 2", file.readText())
+
+        val list = store.listCheckpoints(wsDir.absolutePath)
+        assertEquals(2, list.size)
+        assertEquals("Step 0 Baseline", list[0].name)
+        assertEquals("Step 1 Done", list[1].name)
+
+        // Rollback specifically to cp1 (Step 1)
+        store.rollbackToCheckpoint(wsDir.absolutePath, checkpointId = cp1.id)
+        assertEquals("step 1", file.readText())
+
+        // Rollback to cp0 (Step 0)
+        store.rollbackToCheckpoint(wsDir.absolutePath, checkpointId = cp0.id)
+        assertEquals("step 0", file.readText())
+    }
 }

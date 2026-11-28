@@ -364,6 +364,7 @@ object ReviewHubInlineReview {
                 totalHunks = totalPendingCount,
                 deletedLines = anchor.deletedLines,
                 addedLinesCount = addedCount,
+                scope = anchor.scope,
                 onAccept = { decideHunk(project, changeId, workspace, relPath, anchor.hunkId, "accept") },
                 onReject = { decideHunk(project, changeId, workspace, relPath, anchor.hunkId, "reject") },
                 onRejectWithNote = {
@@ -709,6 +710,7 @@ object ReviewHubInlineReview {
         val totalHunks: Int = 1,
         val deletedLines: List<String> = emptyList(),
         val addedLinesCount: Int = 0,
+        val scope: String? = null,
         val onAccept: () -> Unit,
         val onReject: () -> Unit,
         val onRejectWithNote: () -> Unit
@@ -761,7 +763,8 @@ object ReviewHubInlineReview {
             }.joinToString(" ")
             val statsPart = if (stats.isNotEmpty()) "  ($stats)" else ""
             val indexPart = if (totalHunks > 1) "   #$hunkNumber/$totalHunks" else ""
-            return "$indexPart$statsPart"
+            val scopePart = if (!scope.isNullOrBlank()) "   [$scope]" else ""
+            return "$indexPart$scopePart$statsPart"
         }
 
         override fun paint(inlay: Inlay<*>, g: Graphics, targetRegion: Rectangle, textAttributes: TextAttributes) {

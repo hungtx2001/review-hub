@@ -24,8 +24,12 @@
     <change-notes><![CDATA[
         <h3>v0.1.5</h3>
         <ul>
-            <li><b>Reject with Feedback Loop:</b> Developers can now reject hunks or files with specific review feedback notes (<code>💬Note</code>). Rejection notes are exposed directly in <code>get_review_status</code> for AI agents to self-correct automatically.</li>
-            <li><b>Real-Time Editor Diagnostics:</b> Added <code>get_editor_diagnostics</code> MCP tool, giving AI agents instant (<10ms) access to compiler, syntax, and linter errors directly from IntelliJ's daemon code analyzer without waiting for slow build scripts.</li>
+            <li><b>Reject with Feedback Loop (P0):</b> Developers can now reject hunks or files with specific review feedback notes (<code>💬Note</code>). Rejection notes are exposed directly in <code>get_review_status</code> for AI agents to self-correct automatically.</li>
+            <li><b>Real-Time Editor Diagnostics (P0):</b> Added <code>get_editor_diagnostics</code> MCP tool, giving AI agents instant (<10ms) access to compiler, syntax, and linter errors directly from IntelliJ's daemon code analyzer without waiting for slow build scripts.</li>
+            <li><b>Multi-Checkpoint &amp; Step Rollback (P1):</b> Added <code>create_checkpoint</code>, <code>list_checkpoints</code>, and targeted <code>rollback_checkpoint(checkpoint_id)</code> for step-by-step timeline safety.</li>
+            <li><b>Accept &amp; Commit to Git (P1):</b> 1-click commit action with automated Conventional Commit generation and optional branch creation.</li>
+            <li><b>Git Worktrees &amp; Multi-Workspace Routing (P2):</b> Seamless isolated diff staging for parallel agent workflows across Git worktrees.</li>
+            <li><b>Smart Hunk Code Scope (P2):</b> Automatically detects enclosing function/class scopes (e.g. <code>[fun calculateTotal]</code>) and displays them in Inlay headers and tree items.</li>
             <li><b>IntelliJ Platform 2026.3 &amp; Gradle 9.9.3:</b> Upgraded to modern IntelliJ Platform Gradle Plugin 2.20.1 and Gradle 9.9.3 runtime with full Java 25 compatibility.</li>
         </ul>
         <h3>v0.1.4</h3>

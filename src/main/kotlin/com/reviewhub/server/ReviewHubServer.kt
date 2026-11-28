@@ -3,6 +3,7 @@ package com.reviewhub.server
 import com.reviewhub.core.ChangeStore
 import com.reviewhub.model.*
 import com.reviewhub.util.FuzzyMatchUtil
+import com.reviewhub.util.GitCommitUtil
 import com.reviewhub.util.PathUtil
 import com.reviewhub.util.ReviewHubPaths
 import com.sun.net.httpserver.HttpExchange
@@ -433,9 +434,27 @@ class ReviewHubServer(
                                 emptyList()
                             ))
                             add(toolSchema(
+                                "create_checkpoint",
+                                "Create a named step checkpoint in the timeline so you can step back if subsequent edits break.",
+                                mapOf("name" to "string", "workspace" to "string"),
+                                emptyList()
+                            ))
+                            add(toolSchema(
+                                "list_checkpoints",
+                                "List all step checkpoints in the workspace timeline.",
+                                mapOf("workspace" to "string"),
+                                emptyList()
+                            ))
+                            add(toolSchema(
                                 "rollback_checkpoint",
-                                "Revert all AI edits in the workspace back to the initial checkpoint baseline.",
-                                emptyMap(),
+                                "Revert all AI edits back to a specific checkpoint or the initial baseline.",
+                                mapOf("checkpoint_id" to "string", "workspace" to "string"),
+                                emptyList()
+                            ))
+                            add(toolSchema(
+                                "accept_and_commit",
+                                "Accept all pending review changes and commit them to Git with conventional commit message and optional branch.",
+                                mapOf("message" to "string", "branch" to "string", "workspace" to "string"),
                                 emptyList()
                             ))
                             add(toolSchema(
@@ -646,9 +665,15 @@ class ReviewHubServer(
                 }
             }
 
-            "set_checkpoint" -> {
-                val info = store.setCheckpoint(targetWs)
+            "create_checkpoint", "set_checkpoint" -> {
+                val name = args["name"]?.jsonPrimitive?.contentOrNull ?: "Checkpoint"
+                val info = store.setCheckpoint(targetWs, name)
                 compactJson.encodeToString(info)
+            }
+
+            "list_checkpoints" -> {
+                val list = store.listCheckpoints(targetWs)
+                compactJson.encodeToString(list)
             }
 
             "clear_checkpoint" -> {
@@ -657,8 +682,19 @@ class ReviewHubServer(
             }
 
             "rollback_checkpoint" -> {
-                val files = store.rollbackToCheckpoint(targetWs)
+                val cpId = args["checkpoint_id"]?.jsonPrimitive?.contentOrNull
+                val files = store.rollbackToCheckpoint(targetWs, cpId)
                 "{\"status\":\"rolled_back\",\"files_reverted\":${files.size}}"
+            }
+
+            "accept_and_commit" -> {
+                store.accept(workspace = targetWs)
+                val explicitMsg = args["message"]?.jsonPrimitive?.contentOrNull
+                val branch = args["branch"]?.jsonPrimitive?.contentOrNull
+                val wsChanges = store.listChanges(targetWs)
+                val msg = if (!explicitMsg.isNullOrBlank()) explicitMsg else GitCommitUtil.generateConventionalMessage(wsChanges)
+                val result = GitCommitUtil.commit(File(targetWs), msg, branch)
+                compactJson.encodeToString(result)
             }
 
             "get_review_status" -> {

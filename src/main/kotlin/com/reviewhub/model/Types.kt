@@ -10,7 +10,8 @@ data class Hunk(
     val newStart: Int,
     val newLines: List<String> = emptyList(),
     val decision: String = "pending",
-    val reviewNote: String? = null
+    val reviewNote: String? = null,
+    val scope: String? = null
 )
 
 @Serializable
@@ -91,9 +92,29 @@ data class DecideRequest(
 )
 
 @Serializable
+data class CheckpointItem(
+    val id: String,
+    val name: String,
+    val setAt: Long,
+    val files: Map<String, String> = emptyMap(),
+    val initialSnapshots: Map<String, String> = emptyMap()
+)
+
+@Serializable
 data class CheckpointInfo(
     val workspace: String,
-    val setAt: Long
+    val setAt: Long,
+    val id: String = "cp-initial",
+    val name: String = "Initial Baseline"
+)
+
+@Serializable
+data class CommitResult(
+    val success: Boolean,
+    val commitHash: String? = null,
+    val branch: String? = null,
+    val message: String? = null,
+    val error: String? = null
 )
 
 @Serializable

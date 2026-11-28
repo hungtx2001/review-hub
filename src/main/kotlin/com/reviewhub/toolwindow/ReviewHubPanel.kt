@@ -331,6 +331,49 @@ class ReviewHubPanel(private val project: Project) : SimpleToolWindowPanel(true,
         }
         menu.add(acceptAllItem)
 
+        val commitItem = JBMenuItem("Accept & Commit to Git...", AllIcons.Actions.Commit)
+        commitItem.addActionListener {
+            val basePath = project.basePath ?: return@addActionListener
+            val wsChanges = hubManager.changes
+            val defaultMsg = com.reviewhub.util.GitCommitUtil.generateConventionalMessage(wsChanges)
+            val msg = Messages.showInputDialog(
+                project,
+                "Enter conventional commit message:",
+                "Review Hub: Accept & Commit",
+                Messages.getQuestionIcon(),
+                defaultMsg,
+                null
+            )
+            if (!msg.isNullOrBlank()) {
+                hubManager.acceptAll()
+                val result = com.reviewhub.util.GitCommitUtil.commit(File(basePath), msg)
+                if (result.success) {
+                    Messages.showInfoMessage(project, "Committed: ${result.commitHash} on ${result.branch}\n${result.message}", "Commit Successful")
+                } else {
+                    Messages.showErrorDialog(project, result.error ?: "Commit failed", "Commit Error")
+                }
+            }
+        }
+        menu.add(commitItem)
+
+        val createCpItem = JBMenuItem("Create Step Checkpoint...", AllIcons.Actions.QuickfixBulb)
+        createCpItem.addActionListener {
+            val name = Messages.showInputDialog(
+                project,
+                "Enter checkpoint name:",
+                "Review Hub: Step Checkpoint",
+                Messages.getQuestionIcon(),
+                "Step Checkpoint",
+                null
+            )
+            if (!name.isNullOrBlank()) {
+                val workspace = project.basePath ?: return@addActionListener
+                val info = hubManager.createCheckpoint(workspace, name)
+                Messages.showInfoMessage(project, "Checkpoint '${info.name}' saved.", "Checkpoint Created")
+            }
+        }
+        menu.add(createCpItem)
+
         val rejectAllItem = JBMenuItem("Reject All Changes", AllIcons.Actions.Cancel)
         rejectAllItem.addActionListener {
             val confirm = Messages.showYesNoDialog(

@@ -3,6 +3,7 @@ package com.reviewhub.inline
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.Messages
 import com.intellij.ui.JBColor
 import com.intellij.ui.components.JBLabel
 import com.intellij.util.ui.JBUI
@@ -93,6 +94,30 @@ class ReviewHubHeaderBar(
             }
             leftPanel.add(acceptAllBtn)
         }
+
+        val commitBtn = createButton("Accept & Commit", AllIcons.Actions.Commit, "Accept changes and commit to Git") {
+            val basePath = project.basePath ?: return@createButton
+            val wsChanges = hubManager.store.listChanges(basePath)
+            val defaultMsg = com.reviewhub.util.GitCommitUtil.generateConventionalMessage(wsChanges)
+            val msg = Messages.showInputDialog(
+                project,
+                "Enter commit message:",
+                "Review Hub: Accept & Commit",
+                Messages.getQuestionIcon(),
+                defaultMsg,
+                null
+            )
+            if (!msg.isNullOrBlank()) {
+                hubManager.acceptAll()
+                val result = com.reviewhub.util.GitCommitUtil.commit(java.io.File(basePath), msg)
+                if (result.success) {
+                    Messages.showInfoMessage(project, "Committed: ${result.commitHash} on ${result.branch}\n${result.message}", "Commit Successful")
+                } else {
+                    Messages.showErrorDialog(project, result.error ?: "Commit failed", "Commit Error")
+                }
+            }
+        }
+        leftPanel.add(commitBtn)
 
         add(leftPanel, BorderLayout.WEST)
 

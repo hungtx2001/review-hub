@@ -335,6 +335,22 @@ class HubManager(private val project: Project) : Disposable {
         return results
     }
 
+    fun createCheckpoint(workspace: String = project.basePath ?: "", name: String = "Checkpoint"): CheckpointInfo {
+        val res = store.setCheckpoint(workspace, name)
+        refresh()
+        return res
+    }
+
+    fun listCheckpoints(workspace: String = project.basePath ?: ""): List<CheckpointInfo> {
+        return store.listCheckpoints(workspace)
+    }
+
+    fun rollbackToCheckpoint(workspace: String = project.basePath ?: "", checkpointId: String? = null): List<String> {
+        val res = store.rollbackToCheckpoint(workspace, checkpointId)
+        refresh()
+        return res
+    }
+
     fun acceptAll() {
         val workspace = project.basePath ?: return
         ApplicationManager.getApplication().executeOnPooledThread {

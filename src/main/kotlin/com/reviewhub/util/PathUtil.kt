@@ -12,13 +12,23 @@ object PathUtil {
     fun toRelativePath(basePath: String, filePath: String): String? {
         val normBase = basePath.replace('\\', '/').trimEnd('/')
         val normFile = filePath.replace('\\', '/')
-        if (!normFile.startsWith(normBase, ignoreCase = true)) {
-            return null
+        if (normFile.startsWith(normBase, ignoreCase = true)) {
+            if (normFile.length > normBase.length && normFile[normBase.length] != '/') {
+                return null
+            }
+            return normFile.substring(normBase.length).trimStart('/')
         }
-        if (normFile.length > normBase.length && normFile[normBase.length] != '/') {
-            return null
-        }
-        return normFile.substring(normBase.length).trimStart('/')
+        return try {
+            val canonBase = java.io.File(basePath).canonicalPath.replace('\\', '/').trimEnd('/')
+            val canonFile = java.io.File(filePath).canonicalPath.replace('\\', '/')
+            if (canonFile.startsWith(canonBase, ignoreCase = true)) {
+                if (canonFile.length > canonBase.length && canonFile[canonBase.length] != '/') {
+                    null
+                } else {
+                    canonFile.substring(canonBase.length).trimStart('/')
+                }
+            } else null
+        } catch (_: Exception) { null }
     }
 
     fun pathsMatch(pathA: String?, pathB: String?): Boolean {
@@ -68,5 +78,40 @@ object PathUtil {
         return variants.flatMap { ws ->
             listOf(ws, ws.replace('/', '\\'))
         }.distinct()
+    }
+
+    fun isGitWorktree(dir: java.io.File): Boolean {
+        val gitFile = java.io.File(dir, ".git")
+        return gitFile.exists() && gitFile.isFile && try {
+            gitFile.readText(Charsets.UTF_8).startsWith("gitdir:")
+        } catch (_: Exception) { false }
+    }
+
+    fun getWorktreeMainRepo(dir: java.io.File): java.io.File? {
+        val gitFile = java.io.File(dir, ".git")
+        if (!gitFile.exists() || !gitFile.isFile) return null
+        return try {
+            val content = gitFile.readText(Charsets.UTF_8).trim()
+            if (content.startsWith("gitdir:")) {
+                val gitDirStr = content.removePrefix("gitdir:").trim()
+                val gitDir = java.io.File(gitDirStr).let { if (it.isAbsolute) it else java.io.File(dir, gitDirStr).canonicalFile }
+                var parent = gitDir.parentFile
+                while (parent != null) {
+                    if (parent.name == ".git") {
+                        return parent.parentFile
+                    }
+                    parent = parent.parentFile
+                }
+                null
+            } else null
+        } catch (_: Exception) { null }
+    }
+
+    fun toCanonicalPath(path: String): String {
+        return try {
+            normalizeWorkspace(java.io.File(path).canonicalPath)
+        } catch (_: Exception) {
+            normalizeWorkspace(path)
+        }
     }
 }
