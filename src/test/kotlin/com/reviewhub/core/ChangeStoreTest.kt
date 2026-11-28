@@ -268,4 +268,32 @@ class ChangeStoreTest {
         // Disk immediately has hunk-1 reverted and hunk-2 still active
         assertEquals("line 1\nline 2\nline 3\nline 4\nline 5 good", file.readText())
     }
+
+    @Test
+    fun `reject with reviewNote stores note and surfaces in getReviewStatus`() {
+        val wsDir = tempFolder.newFolder("review-note-project")
+        val file = File(wsDir, "Service.kt")
+        file.writeText("fun calc() = 1")
+
+        val store = ChangeStore()
+        val cs = store.propose(wsDir.absolutePath, "Service.kt", "fun calc() = 2")
+        assertEquals(1, cs.hunks.size)
+
+        // Reject with review note
+        val res = store.reject(
+            changeId = cs.id,
+            workspace = wsDir.absolutePath,
+            hunkIds = listOf(cs.hunks[0].id),
+            reviewNote = "Use BigDecimal instead of Int"
+        )
+        assertNotNull(res)
+        assertTrue(res!!.resolved)
+        assertEquals("Use BigDecimal instead of Int", res.hunks[0].reviewNote)
+
+        // Check getReviewStatus surfaces the note
+        val status = store.getReviewStatus(wsDir.absolutePath, "Service.kt")
+        assertEquals(1, status.rejectedNotes.size)
+        assertEquals(cs.hunks[0].id, status.rejectedNotes[0].hunkId)
+        assertEquals("Use BigDecimal instead of Int", status.rejectedNotes[0].note)
+    }
 }

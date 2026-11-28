@@ -248,10 +248,10 @@ class ReviewHubPanel(private val project: Project) : SimpleToolWindowPanel(true,
         }
     }
 
-    private fun rejectSingleItem(item: ChangeSummary) {
+    private fun rejectSingleItem(item: ChangeSummary, reviewNote: String? = null) {
         val workspace = project.basePath ?: return
         ApplicationManager.getApplication().executeOnPooledThread {
-            hubManager.rejectChange(changeId = item.id, workspace = workspace)
+            hubManager.rejectChange(changeId = item.id, workspace = workspace, reviewNote = reviewNote)
             hubManager.refresh()
             ApplicationManager.getApplication().invokeLater {
                 if (project.isDisposed) return@invokeLater
@@ -300,6 +300,20 @@ class ReviewHubPanel(private val project: Project) : SimpleToolWindowPanel(true,
             rejectSingleItem(item)
         }
         menu.add(rejectItem)
+
+        val rejectWithNoteItem = JBMenuItem("Reject File with Note...", AllIcons.Actions.Cancel)
+        rejectWithNoteItem.addActionListener {
+            val note = Messages.showInputDialog(
+                project,
+                "Provide review feedback for the AI agent on why ${item.path} is rejected:",
+                "Reject File with Feedback",
+                Messages.getQuestionIcon()
+            )
+            if (!note.isNullOrBlank()) {
+                rejectSingleItem(item, reviewNote = note)
+            }
+        }
+        menu.add(rejectWithNoteItem)
 
         menu.addSeparator()
 

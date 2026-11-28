@@ -50,6 +50,11 @@ class ReviewHubHeaderBar(
         }
         leftPanel.add(rejectFileBtn)
 
+        val rejectWithNoteBtn = createButton("Reject with Note", AllIcons.Actions.Cancel, "Reject file with feedback for AI agent") {
+            ReviewHubInlineReview.decideCurrentFileWithNote(project, editor)
+        }
+        leftPanel.add(rejectWithNoteBtn)
+
         if (hunkCount > 1) {
             val nextBtn = createButton("Next Hunk", AllIcons.Actions.MoveDown, "Jump to next pending change (Alt+Down)") {
                 ReviewHubInlineReview.scrollToNextHunk(editor)

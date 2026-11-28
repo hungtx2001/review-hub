@@ -16,6 +16,7 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -354,7 +355,7 @@ object ReviewHubInlineReview {
             val indent = sampleLine.takeWhile { it.isWhitespace() }
             val addedCount = (anchor.addedEndLine - anchor.addedStartLine).coerceAtLeast(0)
 
-            // Add Block Inlay for "✓Accept | ✕Reject" + Deleted Lines (so editor.document stays 100% clean)
+            // Add Block Inlay for "✓Accept | ✕Reject | 💬Note" + Deleted Lines (so editor.document stays 100% clean)
             val renderer = HunkHeaderRenderer(
                 editor = editor,
                 indentText = indent,
@@ -364,7 +365,18 @@ object ReviewHubInlineReview {
                 deletedLines = anchor.deletedLines,
                 addedLinesCount = addedCount,
                 onAccept = { decideHunk(project, changeId, workspace, relPath, anchor.hunkId, "accept") },
-                onReject = { decideHunk(project, changeId, workspace, relPath, anchor.hunkId, "reject") }
+                onReject = { decideHunk(project, changeId, workspace, relPath, anchor.hunkId, "reject") },
+                onRejectWithNote = {
+                    val note = Messages.showInputDialog(
+                        project,
+                        "Provide review feedback for the AI agent on why this change is rejected:",
+                        "Reject Hunk with Feedback",
+                        Messages.getQuestionIcon()
+                    )
+                    if (!note.isNullOrBlank()) {
+                        decideHunk(project, changeId, workspace, relPath, anchor.hunkId, "reject", reviewNote = note)
+                    }
+                }
             )
 
             val inlay = editor.inlayModel.addBlockElement(
@@ -452,11 +464,15 @@ object ReviewHubInlineReview {
 
             val accept = renderer.acceptBounds
             val reject = renderer.rejectBounds
+            val note = renderer.noteBounds
             if (accept != null && accept.contains(point)) {
                 renderer.onAccept()
                 return true
             } else if (reject != null && reject.contains(point)) {
                 renderer.onReject()
+                return true
+            } else if (note != null && note.contains(point)) {
+                renderer.onRejectWithNote()
                 return true
             }
 
@@ -514,11 +530,12 @@ object ReviewHubInlineReview {
 
             val inAccept = renderer.acceptBounds?.contains(point) == true || acceptRect.contains(point)
             val inReject = renderer.rejectBounds?.contains(point) == true || rejectRect.contains(point)
+            val inNote = renderer.noteBounds?.contains(point) == true
 
-            if (renderer.setHover(inAccept, inReject)) {
+            if (renderer.setHover(inAccept, inReject, inNote)) {
                 inlay.repaint()
             }
-            if (inAccept || inReject) {
+            if (inAccept || inReject || inNote) {
                 cursorHand = true
             }
         }
@@ -581,7 +598,7 @@ object ReviewHubInlineReview {
         decideHunk(project, changeId, workspace, relPath, targetAnchor.hunkId, kind)
     }
 
-    fun decideCurrentFile(project: Project, editor: Editor, kind: String) {
+    fun decideCurrentFile(project: Project, editor: Editor, kind: String, reviewNote: String? = null) {
         val changeId = editor.getUserData(CHANGE_ID_KEY) ?: return
         val relPath = editor.getUserData(REL_PATH_KEY) ?: return
         val workspace = project.basePath ?: return
@@ -592,7 +609,7 @@ object ReviewHubInlineReview {
             if (kind == "accept") {
                 hubManager.acceptChange(changeId = changeId, workspace = workspace, customContent = customText)
             } else {
-                hubManager.rejectChange(changeId = changeId, workspace = workspace)
+                hubManager.rejectChange(changeId = changeId, workspace = workspace, reviewNote = reviewNote)
             }
             ApplicationManager.getApplication().invokeLater {
                 if (project.isDisposed) return@invokeLater
@@ -619,13 +636,26 @@ object ReviewHubInlineReview {
         }
     }
 
+    fun decideCurrentFileWithNote(project: Project, editor: Editor) {
+        val note = Messages.showInputDialog(
+            project,
+            "Provide review feedback for the AI agent on why this file is rejected:",
+            "Reject File with Feedback",
+            Messages.getQuestionIcon()
+        )
+        if (!note.isNullOrBlank()) {
+            decideCurrentFile(project, editor, "reject", reviewNote = note)
+        }
+    }
+
     private fun decideHunk(
         project: Project,
         changeId: String,
         workspace: String,
         relPath: String,
         hunkId: String,
-        kind: String
+        kind: String,
+        reviewNote: String? = null
     ) {
         val hunkKey = "$changeId:$hunkId"
         if (!inFlightHunks.add(hunkKey)) return
@@ -636,7 +666,7 @@ object ReviewHubInlineReview {
                 if (kind == "accept") {
                     hubManager.acceptChange(changeId = changeId, workspace = workspace, hunkIds = listOf(hunkId))
                 } else {
-                    hubManager.rejectChange(changeId = changeId, workspace = workspace, hunkIds = listOf(hunkId))
+                    hubManager.rejectChange(changeId = changeId, workspace = workspace, hunkIds = listOf(hunkId), reviewNote = reviewNote)
                 }
 
                 ApplicationManager.getApplication().invokeLater {
@@ -680,19 +710,23 @@ object ReviewHubInlineReview {
         val deletedLines: List<String> = emptyList(),
         val addedLinesCount: Int = 0,
         val onAccept: () -> Unit,
-        val onReject: () -> Unit
+        val onReject: () -> Unit,
+        val onRejectWithNote: () -> Unit
     ) : EditorCustomElementRenderer {
 
         var acceptBounds: Rectangle? = null
         var rejectBounds: Rectangle? = null
+        var noteBounds: Rectangle? = null
 
         private var hoveredAccept = false
         private var hoveredReject = false
+        private var hoveredNote = false
 
-        fun setHover(accept: Boolean, reject: Boolean): Boolean {
-            if (hoveredAccept != accept || hoveredReject != reject) {
+        fun setHover(accept: Boolean, reject: Boolean, note: Boolean): Boolean {
+            if (hoveredAccept != accept || hoveredReject != reject || hoveredNote != note) {
                 hoveredAccept = accept
                 hoveredReject = reject
+                hoveredNote = note
                 return true
             }
             return false
@@ -706,7 +740,7 @@ object ReviewHubInlineReview {
             val font = editor.colorsScheme.getFont(EditorFontType.PLAIN)
             val fm = editor.contentComponent.getFontMetrics(font)
             val badge = buildBadgeText()
-            val headerWidth = fm.stringWidth("$indentText✓Accept | ✕Reject$badge   ")
+            val headerWidth = fm.stringWidth("$indentText✓Accept | ✕Reject | 💬Note$badge   ")
             val maxDeletedWidth = deletedLines.maxOfOrNull { fm.stringWidth(it) + 32 } ?: 0
             return maxOf(headerWidth, maxDeletedWidth, editor.contentComponent.width)
         }
@@ -782,7 +816,24 @@ object ReviewHubInlineReview {
                 g2.drawString(rejectStr, curX, baseline)
                 curX += rejectWidth
 
-                // 5. Hunk counter & line stats badge
+                // 5. " | "
+                g2.color = SEPARATOR_COLOR
+                g2.drawString(sepStr, curX, baseline)
+                curX += sepWidth
+
+                // 6. "💬Note"
+                val noteStr = "💬Note"
+                val noteWidth = fm.stringWidth(noteStr)
+                noteBounds = Rectangle(curX - 6, targetRegion.y - 2, noteWidth + 12, hHeight + 4)
+                if (hoveredNote) {
+                    g2.color = REJECT_PILL_BG
+                    g2.fillRoundRect(curX - 5, pillY, noteWidth + 10, pillH, 6, 6)
+                }
+                g2.color = if (hoveredNote) REJECT_HOVER_COLOR else SEPARATOR_COLOR
+                g2.drawString(noteStr, curX, baseline)
+                curX += noteWidth
+
+                // 7. Hunk counter & line stats badge
                 val badgeStr = buildBadgeText()
                 if (badgeStr.isNotEmpty()) {
                     g2.color = SEPARATOR_COLOR

@@ -27,7 +27,8 @@ data class StagedHunkAnchor(
     val addedStartLine: Int,
     val addedEndLine: Int, // exclusive
     val deletedLines: List<String>,
-    val showAbove: Boolean = true
+    val showAbove: Boolean = true,
+    val reviewNote: String? = null
 )
 
 data class StagedEditorView(
@@ -82,7 +83,8 @@ object MergedDiff {
                             anchorLine = startLine,
                             addedStartLine = startLine,
                             addedEndLine = endLine,
-                            deletedLines = hunk.oldLines
+                            deletedLines = hunk.oldLines,
+                            reviewNote = hunk.reviewNote
                         )
                     )
                 }

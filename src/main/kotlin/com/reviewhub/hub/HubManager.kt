@@ -5,6 +5,7 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.project.Project
@@ -14,10 +15,7 @@ import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.wm.ToolWindowManager
 import com.reviewhub.core.ChangeStore
 import com.reviewhub.inline.ReviewHubInlineReview
-import com.reviewhub.model.ChangeSet
-import com.reviewhub.model.ChangeSummary
-import com.reviewhub.model.DecideResult
-import com.reviewhub.model.HubEntry
+import com.reviewhub.model.*
 import com.reviewhub.server.ReviewHubServer
 import com.reviewhub.util.PathUtil
 import com.reviewhub.util.ReviewHubPaths
@@ -85,6 +83,9 @@ class HubManager(private val project: Project) : Disposable {
         // 2. Start our native embedded Kotlin MCP & HTTP server
         try {
             val server = ReviewHubServer(store, preferredPort = 49182, workspacePath = project.basePath)
+            server.diagnosticsProvider = { _, path, minSev ->
+                getDiagnostics(path, minSev)
+            }
             val port = server.start()
             embeddedServer = server
             client = HubClient("http://127.0.0.1:$port", server.token)
@@ -294,17 +295,44 @@ class HubManager(private val project: Project) : Disposable {
         changeId: String? = null,
         workspace: String? = project.basePath,
         path: String? = null,
-        hunkIds: List<String>? = null
+        hunkIds: List<String>? = null,
+        reviewNote: String? = null
     ): DecideResult? {
         return if (isLocalStore) {
-            val res = store.reject(changeId, workspace, path, hunkIds)
+            val res = store.reject(changeId, workspace, path, hunkIds, reviewNote)
             refresh()
             res
         } else {
-            val res = client?.reject(changeId, workspace, path, hunkIds)
+            val res = client?.reject(changeId, workspace, path, hunkIds, reviewNote)
             refresh()
             res
         }
+    }
+
+    fun getDiagnostics(relPath: String, minSeverity: String = "ERROR"): List<EditorDiagnostic> {
+        val basePath = project.basePath ?: return emptyList()
+        val absPath = if (File(relPath).isAbsolute) relPath else File(basePath, relPath).absolutePath
+        val virtualFile = LocalFileSystem.getInstance().findFileByPath(absPath) ?: return emptyList()
+        val doc = FileDocumentManager.getInstance().getDocument(virtualFile) ?: return emptyList()
+
+        val results = mutableListOf<EditorDiagnostic>()
+        ApplicationManager.getApplication().runReadAction {
+            val markup = com.intellij.openapi.editor.impl.DocumentMarkupModel.forDocument(doc, project, false)
+            if (markup != null) {
+                for (highlighter in markup.allHighlighters) {
+                    val info = com.intellij.codeInsight.daemon.impl.HighlightInfo.fromRangeHighlighter(highlighter) ?: continue
+                    val sev = info.severity.name
+                    if (minSeverity.equals("ERROR", ignoreCase = true) && !sev.equals("ERROR", ignoreCase = true)) {
+                        continue
+                    }
+                    val line = doc.getLineNumber(info.actualStartOffset) + 1
+                    val col = info.actualStartOffset - doc.getLineStartOffset(line - 1) + 1
+                    val msg = info.description ?: ""
+                    results.add(EditorDiagnostic(line, col, sev, msg))
+                }
+            }
+        }
+        return results
     }
 
     fun acceptAll() {

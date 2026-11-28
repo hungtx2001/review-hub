@@ -144,10 +144,16 @@ class HubClient(
         return decide("/changes/accept", DecideRequest(changeId, normPath, normWs, hunkIds, customContent))
     }
 
-    fun reject(changeId: String? = null, workspace: String? = null, path: String? = null, hunkIds: List<String>? = null): DecideResult? {
+    fun reject(
+        changeId: String? = null,
+        workspace: String? = null,
+        path: String? = null,
+        hunkIds: List<String>? = null,
+        reviewNote: String? = null
+    ): DecideResult? {
         val normWs = workspace?.replace('\\', '/')
         val normPath = path?.replace('\\', '/')
-        return decide("/changes/reject", DecideRequest(changeId, normPath, normWs, hunkIds))
+        return decide("/changes/reject", DecideRequest(changeId, normPath, normWs, hunkIds, reviewNote = reviewNote))
     }
 
     private fun decide(endpoint: String, request: DecideRequest): DecideResult? {

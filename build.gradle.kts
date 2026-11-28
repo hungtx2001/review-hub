@@ -1,8 +1,8 @@
 plugins {
     id("java")
-    kotlin("jvm") version "2.0.20"
-    id("org.jetbrains.intellij.platform") version "2.0.1"
-    kotlin("plugin.serialization") version "2.0.20"
+    kotlin("jvm") version "2.1.0"
+    id("org.jetbrains.intellij.platform") version "2.20.1"
+    kotlin("plugin.serialization") version "2.1.0"
 }
 
 group = providers.gradleProperty("pluginGroup").get()
@@ -19,7 +19,6 @@ dependencies {
     intellijPlatform {
         intellijIdeaCommunity(providers.gradleProperty("platformVersion"))
         bundledPlugin("com.intellij.java")
-        instrumentationTools()
     }
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")

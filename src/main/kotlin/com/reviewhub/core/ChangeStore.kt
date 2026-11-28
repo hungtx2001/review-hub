@@ -25,6 +25,9 @@ class ChangeStore {
     private val checkpoints = ConcurrentHashMap<String, CheckpointRecord>()
     private val loadedWorkspaces = ConcurrentHashMap.newKeySet<String>()
 
+    // workspacePath -> list of (path, RejectedHunkNote)
+    private val rejectedNotesStore = ConcurrentHashMap<String, MutableList<Pair<String, RejectedHunkNote>>>()
+
     private val listeners = CopyOnWriteArrayList<(workspace: String, path: String) -> Unit>()
 
     init {
@@ -156,6 +159,7 @@ class ChangeStore {
         val normWs = normalizeWorkspace(workspace)
         ensureWorkspaceLoaded(normWs)
         val normRel = PathUtil.toWorkspaceRelativePath(normWs, relPath)
+        rejectedNotesStore[normWs]?.removeAll { it.first == normRel }
         val absFile = File(normWs, normRel)
 
         val existing = findChangeByPath(normWs, normRel)
@@ -409,7 +413,8 @@ class ChangeStore {
         changeId: String? = null,
         workspace: String? = null,
         path: String? = null,
-        hunkIds: List<String>? = null
+        hunkIds: List<String>? = null,
+        reviewNote: String? = null
     ): DecideResult? {
         if (changeId.isNullOrEmpty() && path.isNullOrEmpty() && !workspace.isNullOrEmpty()) {
             val normWs = normalizeWorkspace(workspace)
@@ -420,7 +425,7 @@ class ChangeStore {
             }
             var lastResult: DecideResult? = null
             for (id in allIds) {
-                lastResult = rejectInternal(changeId = id, workspace = normWs, batchMode = true)
+                lastResult = rejectInternal(changeId = id, workspace = normWs, reviewNote = reviewNote, batchMode = true)
             }
             persistCheckpoint(normWs)
             persistStaging(normWs)
@@ -428,7 +433,7 @@ class ChangeStore {
             notifyChange(normWs, "")
             return lastResult ?: DecideResult(changeId = "all", status = "rejected", resolved = true, remaining = 0)
         }
-        return rejectInternal(changeId, workspace, path, hunkIds, batchMode = false)
+        return rejectInternal(changeId, workspace, path, hunkIds, reviewNote, batchMode = false)
     }
 
     private fun rejectInternal(
@@ -436,6 +441,7 @@ class ChangeStore {
         workspace: String? = null,
         path: String? = null,
         hunkIds: List<String>? = null,
+        reviewNote: String? = null,
         batchMode: Boolean = false
     ): DecideResult? {
         val cs = resolveTargetChangeSet(changeId, workspace, path) ?: return null
@@ -443,7 +449,16 @@ class ChangeStore {
 
         val updatedHunks = cs.hunks.map { hunk ->
             if (hunkIds == null || hunk.id in hunkIds) {
-                hunk.copy(decision = "rejected")
+                val effectiveNote = reviewNote ?: hunk.reviewNote
+                if (effectiveNote != null) {
+                    val list = rejectedNotesStore.computeIfAbsent(normWs) { CopyOnWriteArrayList() }
+                    list.removeAll { it.second.hunkId == hunk.id }
+                    list.add(Pair(cs.path, RejectedHunkNote(hunk.id, effectiveNote)))
+                }
+                hunk.copy(
+                    decision = "rejected",
+                    reviewNote = effectiveNote
+                )
             } else {
                 hunk
             }
@@ -628,32 +643,51 @@ class ChangeStore {
         val normWs = normalizeWorkspace(workspace)
         ensureWorkspaceLoaded(normWs)
         val cs = resolveTargetChangeSet(changeId, normWs, path)
+        val normRel = path?.let { PathUtil.toWorkspaceRelativePath(normWs, it) }
+        val storedNotes = (rejectedNotesStore[normWs] ?: emptyList())
+            .filter { normRel == null || PathUtil.pathsMatch(it.first, normRel) }
+            .map { it.second }
+
         if (cs == null) {
             val wsChanges = changesByWorkspace[normWs]?.values?.toList() ?: emptyList()
             if (wsChanges.isEmpty()) {
                 return ReviewStatusResult(
                     workspace = normWs,
+                    path = normRel,
                     status = "idle",
                     totalHunks = 0,
                     pendingHunks = 0,
                     acceptedHunks = 0,
-                    rejectedHunks = 0
+                    rejectedHunks = 0,
+                    rejectedNotes = storedNotes
                 )
             }
             val totalPending = wsChanges.sumOf { it.hunks.count { h -> h.decision == "pending" } }
+            val activeRejectedNotes = wsChanges.flatMap { change ->
+                change.hunks
+                    .filter { it.decision == "rejected" && !it.reviewNote.isNullOrBlank() }
+                    .map { RejectedHunkNote(it.id, "${change.path}: ${it.reviewNote}") }
+            }
+            val combinedNotes = (activeRejectedNotes + storedNotes).distinctBy { it.hunkId }
             return ReviewStatusResult(
                 workspace = normWs,
+                path = normRel,
                 status = if (totalPending > 0) "pending" else "applied",
                 totalHunks = wsChanges.sumOf { it.hunks.size },
                 pendingHunks = totalPending,
                 acceptedHunks = wsChanges.sumOf { it.hunks.count { h -> h.decision == "accepted" } },
-                rejectedHunks = wsChanges.sumOf { it.hunks.count { h -> h.decision == "rejected" } }
+                rejectedHunks = wsChanges.sumOf { it.hunks.count { h -> h.decision == "rejected" } },
+                rejectedNotes = combinedNotes
             )
         }
 
         val pending = cs.hunks.count { it.decision == "pending" }
         val accepted = cs.hunks.count { it.decision == "accepted" }
         val rejected = cs.hunks.count { it.decision == "rejected" }
+        val activeNotes = cs.hunks
+            .filter { it.decision == "rejected" && !it.reviewNote.isNullOrBlank() }
+            .map { RejectedHunkNote(it.id, it.reviewNote!!) }
+        val combinedNotes = (activeNotes + storedNotes).distinctBy { it.hunkId }
         return ReviewStatusResult(
             workspace = normWs,
             path = cs.path,
@@ -662,7 +696,8 @@ class ChangeStore {
             totalHunks = cs.hunks.size,
             pendingHunks = pending,
             acceptedHunks = accepted,
-            rejectedHunks = rejected
+            rejectedHunks = rejected,
+            rejectedNotes = combinedNotes
         )
     }
 

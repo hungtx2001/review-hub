@@ -248,4 +248,42 @@ class ReviewHubServerTest {
         assertTrue("File should be restored to disk after rejecting propose_delete", fileToDelete.exists())
         assertEquals("class Obsolete", fileToDelete.readText())
     }
+
+    @Test
+    fun `test get_editor_diagnostics tool returns diagnostics from provider`() {
+        server.diagnosticsProvider = { _, path, _ ->
+            listOf(
+                com.reviewhub.model.EditorDiagnostic(10, 5, "ERROR", "Unresolved reference 'foobar'")
+            )
+        }
+
+        val diagCall = """
+        {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/call",
+          "params": {
+            "name": "get_editor_diagnostics",
+            "arguments": {
+              "path": "MyClass.kt"
+            }
+          }
+        }
+        """.trimIndent()
+
+        val req = Request.Builder()
+            .url("http://127.0.0.1:${server.port}/mcp")
+            .post(diagCall.toRequestBody("application/json".toMediaType()))
+            .build()
+
+        client.newCall(req).execute().use { resp ->
+            assertTrue(resp.isSuccessful)
+            val body = resp.body?.string() ?: ""
+            val jsonRoot = json.parseToJsonElement(body).jsonObject
+            val contentArray = jsonRoot["result"]?.jsonObject?.get("content")?.jsonArray
+            val textContent = contentArray?.get(0)?.jsonObject?.get("text")?.jsonPrimitive?.content ?: ""
+            assertTrue(textContent.contains("Unresolved reference 'foobar'"))
+            assertTrue(textContent.contains("\"line\":10"))
+        }
+    }
 }

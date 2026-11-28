@@ -9,7 +9,8 @@ data class Hunk(
     val oldLines: List<String> = emptyList(),
     val newStart: Int,
     val newLines: List<String> = emptyList(),
-    val decision: String = "pending"
+    val decision: String = "pending",
+    val reviewNote: String? = null
 )
 
 @Serializable
@@ -85,13 +86,20 @@ data class DecideRequest(
     val path: String? = null,
     val workspace: String? = null,
     val hunkIds: List<String>? = null,
-    val customContent: String? = null
+    val customContent: String? = null,
+    val reviewNote: String? = null
 )
 
 @Serializable
 data class CheckpointInfo(
     val workspace: String,
     val setAt: Long
+)
+
+@Serializable
+data class RejectedHunkNote(
+    val hunkId: String,
+    val note: String
 )
 
 @Serializable
@@ -103,5 +111,14 @@ data class ReviewStatusResult(
     val totalHunks: Int = 0,
     val pendingHunks: Int = 0,
     val acceptedHunks: Int = 0,
-    val rejectedHunks: Int = 0
+    val rejectedHunks: Int = 0,
+    val rejectedNotes: List<RejectedHunkNote> = emptyList()
+)
+
+@Serializable
+data class EditorDiagnostic(
+    val line: Int,
+    val column: Int,
+    val severity: String,
+    val message: String
 )

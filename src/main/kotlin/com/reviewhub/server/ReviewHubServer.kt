@@ -35,6 +35,8 @@ class ReviewHubServer(
     var token: String = UUID.randomUUID().toString()
         private set
 
+    var diagnosticsProvider: ((workspace: String, path: String, minSeverity: String) -> List<EditorDiagnostic>)? = null
+
     // Active SSE sessions: sessionId -> HttpExchange
     private val sseSessions = ConcurrentHashMap<String, HttpExchange>()
 
@@ -167,7 +169,7 @@ class ReviewHubServer(
             if (exchange.requestMethod.equals("POST", ignoreCase = true)) {
                 val body = readRequestBody(exchange)
                 val req = json.decodeFromString<DecideRequest>(body)
-                val res = store.reject(req.changeId, req.workspace ?: workspacePath, req.path, req.hunkIds)
+                val res = store.reject(req.changeId, req.workspace ?: workspacePath, req.path, req.hunkIds, reviewNote = req.reviewNote)
                 if (res != null) {
                     sendJson(exchange, 200, json.encodeToJsonElement(res))
                 } else {
@@ -436,6 +438,15 @@ class ReviewHubServer(
                                 emptyMap(),
                                 emptyList()
                             ))
+                            add(toolSchema(
+                                "get_editor_diagnostics",
+                                "Get real-time compiler, syntax, and linter errors/warnings for a file directly from IntelliJ's code analyzer.",
+                                mapOf(
+                                    "path" to "string",
+                                    "min_severity" to "string"
+                                ),
+                                listOf("path")
+                            ))
                         }
                     }
                 }
@@ -619,8 +630,20 @@ class ReviewHubServer(
 
             "reject" -> {
                 val changeId = args["changeId"]?.jsonPrimitive?.content
-                val res = store.reject(changeId, targetWs, targetPath)
+                val reviewNote = args["review_note"]?.jsonPrimitive?.contentOrNull
+                val res = store.reject(changeId, targetWs, targetPath, reviewNote = reviewNote)
                 if (res != null) compactJson.encodeToString(res) else "{\"error\":\"Not found\"}"
+            }
+
+            "get_editor_diagnostics" -> {
+                val minSev = args["min_severity"]?.jsonPrimitive?.contentOrNull ?: "ERROR"
+                val provider = diagnosticsProvider
+                if (provider != null) {
+                    val diags = provider(targetWs, targetPath, minSev)
+                    compactJson.encodeToString(diags)
+                } else {
+                    "[]"
+                }
             }
 
             "set_checkpoint" -> {

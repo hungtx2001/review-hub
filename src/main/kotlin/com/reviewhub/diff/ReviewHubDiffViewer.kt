@@ -78,7 +78,20 @@ object ReviewHubDiffViewer {
                         decideFromDiff(project, hubManager, workspace, changeSet.id, changeSet.path, accept = false)
                     }
                 }
-                request.putUserData(DiffUserDataKeys.CONTEXT_ACTIONS, listOf(acceptAction, rejectAction))
+                val rejectWithNoteAction = object : AnAction("Reject with Note", "Reject changes and provide feedback for AI agent", AllIcons.Actions.Cancel) {
+                    override fun actionPerformed(e: AnActionEvent) {
+                        val note = Messages.showInputDialog(
+                            project,
+                            "Provide review feedback for the AI agent on why ${changeSet.path} is rejected:",
+                            "Reject File with Feedback",
+                            Messages.getQuestionIcon()
+                        )
+                        if (!note.isNullOrBlank()) {
+                            decideFromDiff(project, hubManager, workspace, changeSet.id, changeSet.path, accept = false, reviewNote = note)
+                        }
+                    }
+                }
+                request.putUserData(DiffUserDataKeys.CONTEXT_ACTIONS, listOf(acceptAction, rejectAction, rejectWithNoteAction))
 
                 DiffManager.getInstance().showDiff(project, request)
             }
@@ -91,13 +104,14 @@ object ReviewHubDiffViewer {
         workspace: String,
         changeId: String,
         relPath: String,
-        accept: Boolean
+        accept: Boolean,
+        reviewNote: String? = null
     ) {
         ApplicationManager.getApplication().executeOnPooledThread {
             if (accept) {
                 hubManager.acceptChange(changeId = changeId, workspace = workspace)
             } else {
-                hubManager.rejectChange(changeId = changeId, workspace = workspace)
+                hubManager.rejectChange(changeId = changeId, workspace = workspace, reviewNote = reviewNote)
             }
             ApplicationManager.getApplication().invokeLater {
                 if (project.isDisposed) return@invokeLater
