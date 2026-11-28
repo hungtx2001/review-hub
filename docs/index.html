@@ -46,11 +46,13 @@
           <i data-lucide="check-check" class="w-5 h-5 text-white"></i>
         </div>
         <span class="text-xl font-bold tracking-tight text-white">Review Hub</span>
+        <span class="hidden sm:inline-flex text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/30">v0.1.5</span>
       </div>
 
       <nav class="hidden md:flex items-center space-x-8 text-sm font-medium text-slate-300">
         <a href="#features" class="hover:text-white transition">Features</a>
         <a href="#quickstart" class="hover:text-white transition">Quickstart</a>
+        <a href="#changelog" class="hover:text-white transition">What's New</a>
       </nav>
 
       <div>
@@ -120,6 +122,9 @@
             <button class="px-2.5 py-1 text-xs font-medium rounded bg-rose-600/90 text-white flex items-center gap-1.5 shadow-sm">
               <i data-lucide="x" class="w-3.5 h-3.5"></i> Reject File
             </button>
+            <button class="px-2.5 py-1 text-xs font-medium rounded bg-indigo-600/90 text-white flex items-center gap-1.5 shadow-sm hover:bg-indigo-500">
+              <i data-lucide="git-commit" class="w-3.5 h-3.5"></i> Commit to Git
+            </button>
             <button class="px-2.5 py-1 text-xs font-medium rounded bg-slate-700 text-slate-200 flex items-center gap-1 hover:bg-slate-600">
               <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i> Next Hunk
             </button>
@@ -136,11 +141,14 @@
           <div class="text-slate-300">class OrderService(private val repo: OrderRepository) {</div>
           <div class="text-slate-300 pl-4">fun processPayment(orderId: String, amount: Double): Boolean {</div>
           
-          <!-- Inlay Header -->
-          <div class="my-2 pl-8 flex items-center gap-3 text-xs font-mono py-1">
+          <!-- Inlay Header with Scope & Note (v0.1.5) -->
+          <div class="my-2 pl-8 flex items-center gap-2.5 text-xs font-mono py-1 flex-wrap">
             <span class="text-emerald-400 font-semibold cursor-pointer hover:underline flex items-center gap-1">✓Accept</span>
             <span class="text-slate-600">|</span>
             <span class="text-rose-400 font-semibold cursor-pointer hover:underline flex items-center gap-1">✕Reject</span>
+            <span class="text-slate-600">|</span>
+            <span class="text-amber-400 font-semibold cursor-pointer hover:underline flex items-center gap-1">💬Note</span>
+            <span class="text-sky-300 bg-sky-950/60 px-2 py-0.5 rounded text-[11px] border border-sky-800/60 font-semibold">[fun processPayment]</span>
             <span class="text-slate-500">#1/1 (-1 +1)</span>
           </div>
 
@@ -284,6 +292,243 @@
     </div>
   </section>
 
+  <!-- What's New & Changelog Section -->
+  <section id="changelog" class="py-20 border-t border-slate-800 bg-[#0b0d13]">
+    <div class="max-w-5xl mx-auto px-6">
+      
+      <div class="text-center max-w-2xl mx-auto mb-16">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-xs font-medium text-sky-400 mb-4">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>Release History</span>
+        </div>
+        <h2 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white mb-3">What's New in Review Hub</h2>
+        <p class="text-sm sm:text-base text-slate-400">Detailed record of improvements, new capabilities, and JetBrains platform updates.</p>
+      </div>
+
+      <!-- Timeline Container -->
+      <div class="relative border-l border-slate-800 ml-4 sm:ml-8 pl-6 sm:pl-10 space-y-12">
+
+        <!-- v0.1.5 (Latest) -->
+        <div class="relative group">
+          <!-- Timeline Marker -->
+          <div class="absolute -left-[31px] sm:-left-[47px] top-1 w-5 h-5 rounded-full bg-sky-500/20 border-2 border-sky-400 flex items-center justify-center ring-4 ring-[#0b0d13]">
+            <div class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></div>
+          </div>
+
+          <div class="p-6 rounded-2xl bg-slate-900/80 border border-sky-500/30 shadow-xl shadow-sky-500/5 hover:border-sky-500/50 transition">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div class="flex items-center gap-3">
+                <span class="text-lg font-bold text-white font-mono">v0.1.5</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-semibold">Latest Release</span>
+              </div>
+              <span class="text-xs font-mono text-slate-400">November 2026</span>
+            </div>
+
+            <p class="text-xs sm:text-sm text-slate-300 mb-4 font-medium leading-relaxed">
+              Major upgrade introducing autonomous feedback loops, instant daemon diagnostics, timeline checkpoints, and full IntelliJ Platform 2026.3 compatibility.
+            </p>
+
+            <ul class="space-y-3 text-xs sm:text-sm text-slate-300">
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="corner-down-right" class="w-4 h-4 text-sky-400 shrink-0 mt-0.5"></i>
+                <div>
+                  <strong class="text-white">Reject with Feedback Loop (P0):</strong> Developers can now reject hunks or files with specific review feedback notes (<code class="text-amber-300 bg-amber-950/40 px-1 py-0.5 rounded">💬Note</code>). Rejection notes are exposed directly in <code class="text-sky-300 bg-slate-800 px-1 py-0.5 rounded">get_review_status</code> for AI agents to self-correct automatically.
+                </div>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="corner-down-right" class="w-4 h-4 text-sky-400 shrink-0 mt-0.5"></i>
+                <div>
+                  <strong class="text-white">Real-Time Editor Diagnostics (P0):</strong> Added <code class="text-sky-300 bg-slate-800 px-1 py-0.5 rounded">get_editor_diagnostics</code> MCP tool, giving AI agents instant (&lt;10ms) access to compiler, syntax, and linter errors directly from IntelliJ's daemon code analyzer without waiting for slow build scripts.
+                </div>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="corner-down-right" class="w-4 h-4 text-sky-400 shrink-0 mt-0.5"></i>
+                <div>
+                  <strong class="text-white">Multi-Checkpoint &amp; Step Rollback (P1):</strong> Added <code class="text-sky-300 bg-slate-800 px-1 py-0.5 rounded">create_checkpoint</code>, <code class="text-sky-300 bg-slate-800 px-1 py-0.5 rounded">list_checkpoints</code>, and targeted <code class="text-sky-300 bg-slate-800 px-1 py-0.5 rounded">rollback_checkpoint(checkpoint_id)</code> for step-by-step timeline safety.
+                </div>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="corner-down-right" class="w-4 h-4 text-sky-400 shrink-0 mt-0.5"></i>
+                <div>
+                  <strong class="text-white">Accept &amp; Commit to Git (P1):</strong> 1-click commit action with automated Conventional Commit generation and optional branch creation.
+                </div>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="corner-down-right" class="w-4 h-4 text-sky-400 shrink-0 mt-0.5"></i>
+                <div>
+                  <strong class="text-white">Git Worktrees &amp; Multi-Workspace Routing (P2):</strong> Seamless isolated diff staging for parallel agent workflows across Git worktrees.
+                </div>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="corner-down-right" class="w-4 h-4 text-sky-400 shrink-0 mt-0.5"></i>
+                <div>
+                  <strong class="text-white">Smart Hunk Code Scope (P2):</strong> Automatically detects enclosing function/class scopes (e.g. <code class="text-sky-300 bg-slate-800 px-1 py-0.5 rounded">[fun calculateTotal]</code>) and displays them in Inlay headers and tree items.
+                </div>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i data-lucide="corner-down-right" class="w-4 h-4 text-sky-400 shrink-0 mt-0.5"></i>
+                <div>
+                  <strong class="text-white">IntelliJ Platform 2026.3 &amp; Gradle 9.9.3:</strong> Upgraded to modern IntelliJ Platform Gradle Plugin 2.20.1 and Gradle 9.9.3 runtime with full Java 25 compatibility.
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- v0.1.4 -->
+        <div class="relative group">
+          <div class="absolute -left-[31px] sm:-left-[47px] top-1 w-5 h-5 rounded-full bg-slate-800 border-2 border-slate-600 flex items-center justify-center ring-4 ring-[#0b0d13]">
+            <div class="w-1.5 h-1.5 rounded-full bg-slate-400"></div>
+          </div>
+
+          <div class="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 transition">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-base font-bold text-white font-mono">v0.1.4</span>
+              <span class="text-xs font-mono text-slate-500">November 2026</span>
+            </div>
+            <ul class="space-y-2 text-xs sm:text-sm text-slate-400">
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">Shadow Baseline + Live Disk Sync:</strong> AI edits are immediately synced to disk so compilers, linters, and test runners test the latest code while original baselines are safely snapshotted in CAS for instant Hunk/File Reject or Checkpoint Rollback.</div>
+              </li>
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">Block-Inlay Deleted Lines Renderer:</strong> Deleted lines now render inside non-intrusive Block Inlays above hunks, keeping <code class="text-slate-300">editor.document</code> 100% valid, compilable, and line-number accurate without false syntax errors.</div>
+              </li>
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">Lazy Copy-on-Write Checkpoints &amp; Blob GC:</strong> Sub-millisecond checkpoint creation and automatic garbage collection of unreferenced baseline blobs.</div>
+              </li>
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">Unified UI/UX:</strong> Unified Editor Header Bar with multi-file navigation and enhanced Diff Viewer context actions.</div>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- v0.1.3 -->
+        <div class="relative group">
+          <div class="absolute -left-[31px] sm:-left-[47px] top-1 w-5 h-5 rounded-full bg-slate-800 border-2 border-slate-600 flex items-center justify-center ring-4 ring-[#0b0d13]">
+            <div class="w-1.5 h-1.5 rounded-full bg-slate-400"></div>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-base font-bold text-white font-mono">v0.1.3</span>
+              <span class="text-xs font-mono text-slate-500">November 2026</span>
+            </div>
+            <ul class="space-y-1.5 text-xs sm:text-sm text-slate-400">
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">JetBrains 2026.3 Compatibility:</strong> Extended compatibility range to support IntelliJ IDEA and JetBrains IDEs 2026.3 (build 263.*).</div>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- v0.1.2 -->
+        <div class="relative group">
+          <div class="absolute -left-[31px] sm:-left-[47px] top-1 w-5 h-5 rounded-full bg-slate-800 border-2 border-slate-600 flex items-center justify-center ring-4 ring-[#0b0d13]">
+            <div class="w-1.5 h-1.5 rounded-full bg-slate-400"></div>
+          </div>
+
+          <div class="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 transition">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-base font-bold text-white font-mono">v0.1.2</span>
+              <span class="text-xs font-mono text-slate-500">November 2026</span>
+            </div>
+            <ul class="space-y-2 text-xs sm:text-sm text-slate-400">
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">Token-Optimized MCP Protocol:</strong> Compact JSON payloads, line-range support in <code class="text-slate-300">read_file</code>, streamlined 6-tool schema, and single-source <code class="text-slate-300">AGENTS.md</code> rule (~80 tokens).</div>
+              </li>
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">Zero-Conflict VFS &amp; File Deletion Fix:</strong> Clean in-memory document updates without File Cache Conflict popups and reliable VFS file deletion.</div>
+              </li>
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">Project-Isolated Staging &amp; Shortcuts:</strong> Per-project <code class="text-slate-300">.idea/review-hub</code> storage and quick keyboard shortcuts (<code class="text-slate-300">Alt+A</code>, <code class="text-slate-300">Alt+R</code>, <code class="text-slate-300">Ctrl+Alt+A</code>, <code class="text-slate-300">Ctrl+Alt+Z</code>).</div>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- v0.1.1 -->
+        <div class="relative group">
+          <div class="absolute -left-[31px] sm:-left-[47px] top-1 w-5 h-5 rounded-full bg-slate-800 border-2 border-slate-600 flex items-center justify-center ring-4 ring-[#0b0d13]">
+            <div class="w-1.5 h-1.5 rounded-full bg-slate-400"></div>
+          </div>
+
+          <div class="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 transition">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-base font-bold text-white font-mono">v0.1.1</span>
+              <span class="text-xs font-mono text-slate-500">November 2026</span>
+            </div>
+            <ul class="space-y-2 text-xs sm:text-sm text-slate-400">
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">Myers Diff Engine:</strong> High-performance Myers diff algorithm with prefix/suffix trimming for sub-millisecond hunk computation.</div>
+              </li>
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">Checkpoint Snapshot &amp; Rollback:</strong> One-click restore to baseline state, undoing AI edits if builds break.</div>
+              </li>
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">Compact Editor Review Bar:</strong> Streamlined 4-button header with Accept/Reject file and Next/Prev hunk navigation.</div>
+              </li>
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">MCP Agent Feedback:</strong> Added <code class="text-slate-300">get_review_status</code> and <code class="text-slate-300">rollback_checkpoint</code> tools for autonomous AI agent loops.</div>
+              </li>
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">Fuzzy Indentation Matcher:</strong> Automatic normalization of CRLF vs LF and spaces vs tabs.</div>
+              </li>
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">Status Bar &amp; Project View:</strong> Live change indicators and pending hunks badges.</div>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- v0.1.0 -->
+        <div class="relative group">
+          <div class="absolute -left-[31px] sm:-left-[47px] top-1 w-5 h-5 rounded-full bg-slate-800 border-2 border-slate-600 flex items-center justify-center ring-4 ring-[#0b0d13]">
+            <div class="w-1.5 h-1.5 rounded-full bg-slate-400"></div>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-base font-bold text-white font-mono">v0.1.0</span>
+              <span class="text-xs font-mono text-slate-500">November 2026</span>
+            </div>
+            <ul class="space-y-1.5 text-xs sm:text-sm text-slate-400">
+              <li class="flex items-start gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <div><strong class="text-slate-200">Initial Release:</strong> Embedded MCP server on port 49182 (SSE), in-editor inline review with accept/reject hunk inlays, and ToolWindow tree view for staged changes.</div>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- View all on GitHub button -->
+      <div class="mt-14 text-center">
+        <a href="https://github.com/hungtx2001/review-hub/releases" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition shadow-sm">
+          <i data-lucide="github" class="w-4 h-4"></i>
+          <span>View All Releases on GitHub</span>
+          <i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-500"></i>
+        </a>
+      </div>
+
+    </div>
+  </section>
+
   <!-- Footer -->
   <footer class="border-t border-slate-800 py-8 bg-[#090a0f] text-center text-xs text-slate-500">
     <div class="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -291,6 +536,8 @@
       <div class="flex items-center space-x-6">
         <a href="#features" class="hover:text-slate-400">Features</a>
         <a href="#quickstart" class="hover:text-slate-400">Quickstart</a>
+        <a href="#changelog" class="hover:text-slate-400">What's New</a>
+        <a href="https://github.com/hungtx2001/review-hub/releases" target="_blank" rel="noopener" class="hover:text-slate-400">Releases</a>
         <a href="https://plugins.jetbrains.com/plugin/35679-review-hub" target="_blank" rel="noopener" class="hover:text-slate-400">Marketplace</a>
       </div>
     </div>
